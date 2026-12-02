@@ -1,20 +1,27 @@
 library(dplyr)
-dataset=read.csv("drug_consumption.data",header=FALSE)
-names(dataset)=c("id","age","gender","education","country","ethnicity","nscore","escore","oscore","ascore","cscore","impulsive","ss","alcohol","amphet","amyl","benzo","caf","cannabis","choc","coke","crack","ecstasy","heroin","ketamine","legalh","LSD","meth","mushrooms","nicotine","semeron","vsa")
-table(dataset$mushrooms)
-dataset$mushroomfactor=factor(dataset$mushrooms,levels=paste0("CL",0:6))
-dataset$mushroombin=ifelse(dataset$mushroomfactor=="CL0",0,1)
-train_data=dataset %>% filter(id<1400)
-test_data=dataset %>% filter(id>=1400)
-numericalonly=glm(mushroomfactor~age+gender+education+country+ethnicity+nscore+escore+oscore+ascore+cscore+impulsive+ss,family = binomial, data=train_data)
-summary(numericalonly)
-glmprediction=predict(numericalonly,test_data, type="response")
-head(glmprediction)
-glmprob=ifelse(glmprediction>=0.5,1,0)
-head(glmprob)
-# Build confusion matrix
-conf_matrix=prop.table(table(Predicted = glmprob, Actual = test_data$mushroombin))
-print(conf_matrix)
+library(caret)
 
-prop.table(table(test_data$mushroombin))
-sum(diag(conf_matrix)) / sum(conf_matrix)
+# 1. Load and prepare data
+dataset <- read.csv("drug_consumption.data", header = FALSE)
+names(dataset) <- c("id","age","gender","education","country","ethnicity","nscore","escore","oscore","ascore","cscore","impulsive","ss","alcohol","amphet","amyl","benzo","caf","cannabis","choc","coke","crack","ecstasy","heroin","ketamine","legalh","LSD","meth","mushrooms","nicotine","semeron","vsa")
+
+dataset$mushroomfactor <- factor(dataset$mushrooms, levels = paste0("CL", 0:6))
+dataset$mushroombin <- factor(ifelse(dataset$mushroomfactor == "CL0", 0, 1)) # Must be a factor for caret classification
+
+# 2. Set up 10-fold cross-validation
+set.seed(123) # For reproducible results
+train_control <- trainControl(method = "cv", number = 10)
+
+# 3. Train the logistic regression model using k-fold CV
+cv_model <- train(
+  mushroombin ~ age + gender + education + country + ethnicity + nscore + escore + oscore + ascore + cscore + impulsive + ss,
+  data = dataset,
+  method = "glm",
+  family = binomial,
+  trControl = train_control
+)
+
+# 4. View results
+summary(cv_model)
+# View confusion matrix across all folds
+confusionMatrix(cv_model)
